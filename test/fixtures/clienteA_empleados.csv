@@ -1,0 +1,5 @@
+cedula,nombre,apellido,email,cargo,departamento,fecha_ingreso,salario_base,moneda,frecuencia_pago
+V-00001001,Alex,Ejemplo,alex@example.test,Operario,Operaciones,2020-04-21,910.00,USD,quincenal
+V-00001002,Sam,Ejemplo,sam@example.test,Asistente,Ventas,2021-06-12,720.00,USD,quincenal
+V-00001003,Ari,Ejemplo,,Analista,Administración,2022-08-10,1340.00,USD,mensual
+V-00001004,Nico,Ejemplo,nico@example.test,Operario,Logística,2023-11-18,690.00,USD,semanal

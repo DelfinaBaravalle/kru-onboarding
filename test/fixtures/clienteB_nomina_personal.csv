@@ -1,0 +1,7 @@
+Nombre completo;Documento;F. Ingreso;Puesto;Sueldo;Pago;Bonos
+"EJEMPLO, Dani";00.002.001;19/03/2020;Operario;"1.480,25";Q;"Cal. 110 mensual"
+"Prueba, Sol";00002002;04-jul-2022;Analista;"935,00";Quincena;
+"Modelo, Paz";00.002.003;2017-04-22;Supervisor;"2.350,00";MENSUAL;"Permanencia 170 anual; Movilidad 35 mensual"
+"Ejemplo, Dani";00002001;19/03/2020;Operario;"1.480,25";Q;
+"Ficticio, Cruz";;11/10/2023;Asistente;"870";15 dias;
+"Muestra, Robin";00.002.005;31/02/2021;Técnico;"1.475,00";Mensual;
