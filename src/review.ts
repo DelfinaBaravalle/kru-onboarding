@@ -1,5 +1,5 @@
 import { processImport, type Correction, type Result, type ReviewState, type Source } from './engine'
-import { schemas, type Block, type RecordData } from './model'
+import { schemas, type Block, type Issue, type RecordData } from './model'
 
 export function correct(
   result: Result,
@@ -13,7 +13,11 @@ export function correct(
       throw new Error('No se puede corregir ese campo.')
     }
   }
-  const next = { ...review, corrections: [...result.corrections, ...changes] }
+  const automaticGroups = new Map(result.duplicates.filter(group => group.automatic)
+    .map(group => [group.recordIds[0], group.recordIds]))
+  const expanded = changes.flatMap(change => (automaticGroups.get(change.recordId) ?? [change.recordId])
+    .map(recordId => ({ ...change, recordId })))
+  const next = { ...review, corrections: [...result.corrections, ...expanded] }
   return discardStaleApprovals(result.client, result.sources, next)
 }
 
@@ -83,4 +87,43 @@ export function approvedData(result: Result): Partial<Record<Block, RecordData[]
     if (record.approved && record.valid) (data[record.block] ??= []).push(record.valid)
   }
   return data
+}
+
+export function pendingIssues(result: Result): Issue[] {
+  const issues = result.issues.filter(issue => issue.status === 'pendiente')
+  const employees = new Map(result.records.filter(record => record.block === 'empleados')
+    .map(record => [record.id, record]))
+  for (const record of result.records) {
+    if (record.consolidatedInto || !record.employeeId || employees.get(record.employeeId)?.canApprove) continue
+    issues.push({
+      id: `empleado-pendiente:${record.id}`, recordId: record.id, block: record.block,
+      origin: record.origins[0], field: 'documento', original: record.original.documento,
+      reason: 'El empleado vinculado tiene datos pendientes.', severity: 'error', status: 'pendiente',
+    })
+  }
+  return issues
+}
+
+export function exportResult(result: Result, uploadErrors: readonly { archivo: string; motivo: string }[] = []) {
+  const issues = pendingIssues(result)
+  const report = issues.map(issue => ({
+    archivo: issue.origin.file, fila: issue.origin.line, bono: issue.origin.segment,
+    bloque: issue.block, campo: issue.field, valorOriginal: issue.original ?? null,
+    motivo: issue.reason, severidad: issue.severity, estado: issue.status,
+  }))
+  const withIssues = new Set(issues.map(issue => issue.recordId))
+  return {
+    cliente: result.client,
+    datos: approvedData(result),
+    checklist: result.checklist,
+    pendientes: [
+      ...report,
+      ...uploadErrors.map(error => ({ ...error, fila: null, campo: 'archivo', severidad: 'error', estado: 'pendiente' })),
+      ...result.records.filter(record => !record.approved && !record.consolidatedInto && !withIssues.has(record.id))
+        .map(record => ({
+          archivo: record.origins[0].file, fila: record.origins[0].line, bono: record.origins[0].segment,
+          bloque: record.block, motivo: 'Pendiente de aprobación.', estado: 'pendiente',
+        })),
+    ],
+  }
 }

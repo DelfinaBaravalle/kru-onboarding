@@ -72,7 +72,7 @@ function word(value: string): string {
 
 export function normalizePayFrequency(value: string): string | undefined {
   const key = word(value)
-  if (['q', 'quincena', 'quincenal'].includes(key)) return 'quincenal'
+  if (['q', 'quincena', 'quincenal'].includes(key) || /^(?:cada\s+)?15\s*dias$/.test(key)) return 'quincenal'
   if (key === 'mensual' || key === 'semanal') return key
 }
 

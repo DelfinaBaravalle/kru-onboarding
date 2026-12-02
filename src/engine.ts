@@ -37,6 +37,7 @@ export type DuplicateGroup = {
   fingerprint: string
   identical: boolean
   resolved: boolean
+  automatic: boolean
 }
 
 type Status = 'completo' | 'parcial' | 'faltante'
@@ -298,7 +299,12 @@ function resolveDuplicates(records: Candidate[], issues: Issue[], review: Review
     const identical = new Set(records.map(({ data }) => JSON.stringify(data, (_, value) =>
       typeof value === 'string' ? value.toLocaleLowerCase('es') : value,
     ))).size === 1
-    const keep = decision?.keep ? records.find(record => record.id === decision.keep) : undefined
+    const first = records[0]
+    const automatic = block === 'empleados' && identical && Boolean(first.data.nombre && first.data.apellido)
+      && records.every(record => Object.keys(record.data).every(field =>
+        record.data[field] !== undefined || (record.original[field]?.trim() ?? '') === (first.original[field]?.trim() ?? ''),
+      ))
+    const keep = automatic ? first : decision?.keep ? records.find(record => record.id === decision.keep) : undefined
     const resolved = Boolean(keep || (decision && !decision.keep && block !== 'empleados'))
 
     for (const record of records) {
@@ -306,6 +312,7 @@ function resolveDuplicates(records: Candidate[], issues: Issue[], review: Review
         keep.origins.push(...record.origins)
         record.consolidatedInto = keep.id
       }
+      if (automatic) continue
       const field = block === 'empleados' ? 'documento' : block === 'nomina' ? 'periodo' : 'anio'
       report(issues, record.origins[0], field, 'Posible duplicado. Revisá los registros relacionados.', {
         block, recordId: record.id, original: record.original[field],
@@ -313,7 +320,7 @@ function resolveDuplicates(records: Candidate[], issues: Issue[], review: Review
       })
     }
 
-    duplicates.push({ block, recordIds: records.map(record => record.id), fingerprint, identical, resolved })
+    duplicates.push({ block, recordIds: records.map(record => record.id), fingerprint, identical, resolved, automatic })
   }
   return duplicates
 }

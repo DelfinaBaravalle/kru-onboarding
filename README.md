@@ -1,6 +1,6 @@
 # Kru · Importación de clientes
 
-Aplicación local para transformar CSV de onboarding al modelo de Kru. La interfaz permite cargar archivos, confirmar el mapeo y consultar el checklist y las incidencias. La corrección, la aprobación y la descarga desde pantalla quedan para las siguientes etapas.
+Aplicación local para transformar CSV de onboarding al modelo de Kru. La interfaz marca los campos pendientes en una tabla editable y permite aprobar y descargar los registros listos en JSON.
 
 ## Ejecutar la aplicación
 
@@ -11,7 +11,13 @@ npm ci
 npm run dev
 ```
 
-Abrí la dirección local que muestra Vite. Ingresá el nombre del cliente y elegí sus archivos CSV. Revisá el tipo de archivo y las columnas sugeridas antes de procesar.
+Abrí la dirección local que muestra Vite. Ingresá el nombre del cliente, elegí sus CSV y pulsá **Importar archivos**. Si hace falta cambiar una correspondencia, elegí el archivo y pulsá el encabezado de la columna. Los problemas de lectura ofrecen la acción **Ajustar archivo** en el listado de pendientes. Cada pendiente conserva su archivo y filas de origen en el detalle.
+
+Completá los valores faltantes en la tabla. Si todas las filas sin moneda usan la misma, elegila y pulsá **Confirmar y completar**. La aplicación revalida el resultado con cada corrección. Los cambios viven en la sesión del navegador y los CSV originales no se editan.
+
+Usá **Aprobar los listos** y **Descargar aprobados (JSON)**. Podés descargar ese subconjunto mientras corregís el resto. Para incluir un bono o histórico, su empleado debe estar aprobado.
+
+El resultado incluye los datos aprobados, el checklist y el reporte de pendientes de ese cliente. En **Todos los archivos**, los pendientes aparecen en tablas editables, una por archivo. Usá **Seleccionar archivo** para consultar todas las columnas de sus registros. Cuando todo esté aprobado, el botón **Finalizar importación** cierra la revisión y conserva el resultado disponible para descargar.
 
 ## Verificar el proyecto
 
@@ -31,7 +37,7 @@ La instalación descarga las dependencias. El motor no realiza solicitudes de re
 4. Las funciones de `src/review.ts` registran correcciones, consolidaciones, confirmaciones y aprobaciones. Cada acción devuelve un estado nuevo. Se usa ese estado para volver a llamar a `processImport` y obtener el resultado actualizado.
 5. `approvedData` extrae los registros aprobados de ese cliente, agrupados por bloque. Un bono o histórico solo sale si su empleado también está aprobado.
 
-Los originales se conservan en el resultado junto con su procedencia. Las correcciones se guardan aparte y el motor vuelve a evaluar toda la importación. Si cambian los datos de un grupo duplicado, se revisa nuevamente su resolución. Las pruebas de integración simulan el mapeo confirmado y las acciones de revisión.
+Los originales se conservan en el resultado junto con su procedencia. Las correcciones se guardan aparte y el motor vuelve a evaluar toda la importación. Los empleados con el mismo nombre y documento normalizados y con valores equivalentes se consolidan automáticamente. Cuando hay valores en conflicto, la decisión queda en manos del revisor. Las pruebas de integración simulan el mapeo confirmado y las acciones de revisión.
 
 ## Resultado inicial de los ejemplos
 
@@ -40,6 +46,6 @@ Estos estados corresponden a la primera validación, antes de cualquier correcci
 | Cliente | Candidatos | Empleados | Bonos | Nómina | Vacaciones | Utilidades |
 |---|---:|---|---|---|---|---|
 | Panadería La Espiga | 10 | Completo | Parcial | Faltante | Parcial | Faltante |
-| Logística Andina | 15 | Parcial | Parcial | Parcial | Faltante | Parcial |
+| Logística Andina | 14 tras consolidar | Parcial | Completo | Completo | Faltante | Completo |
 
-En La Espiga quedan pendientes un bono sin empleado y una fila de vacaciones sin días tomados. En Logística Andina se extraen tres bonos del archivo de personal. Quedan pendientes la moneda de los empleados, el grupo duplicado, un documento vacío, una fecha imposible y la equivalencia de `15 dias`. Los bloques relacionados con el grupo duplicado aparecen parciales hasta resolver la identidad. La prueba de corrección en lote usa una moneda simulada y los archivos originales siguen siendo la fuente de los datos de ejemplo.
+En La Espiga quedan pendientes un bono sin empleado y una fila de vacaciones sin días tomados. En Logística Andina se extraen tres bonos y se unifican dos filas de personal. La frecuencia `15 dias` se interpreta como quincenal. Quedan pendientes la moneda, un documento vacío y una fecha imposible. La prueba de corrección en lote usa una moneda simulada.

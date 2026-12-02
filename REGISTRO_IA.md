@@ -79,3 +79,71 @@
 - A pedido de Delfina, la IA creó el repositorio privado de GitHub. Delfina aprobó usar muestras sintéticas para el primer envío y mantener los CSV originales en su equipo.
 - La IA creó seis muestras con datos ficticios, redirigió las pruebas de integración a esas muestras y configuró Git para excluir los CSV fuera de la carpeta de pruebas.
 - La compilación y las 13 pruebas pasaron con las muestras sintéticas. El procesamiento sigue siendo local y la evaluación de un LLM opcional queda pendiente.
+
+## Simplificación de la interfaz
+
+- Delfina señaló que revisar el mapeo en una pantalla intermedia y leer una tabla de incidencias repetidas agregaba trabajo. Pidió que la aplicación intente importar directamente y marque los pendientes de forma visual.
+- La IA quitó la pantalla intermedia, agrupó las incidencias repetidas y dejó el checklist y los ajustes de archivo disponibles desde el resultado.
+- La IA verificó la compilación, las 13 pruebas del motor y el flujo en Chrome con los CSV originales de los dos clientes. También verificó que un archivo de tipo desconocido puede configurarse desde el resultado.
+
+## Corrección desde la tabla
+
+- Delfina pidió ver los datos en una planilla, con las celdas pendientes marcadas y la posibilidad de completar los valores ahí mismo. También planteó si la aplicación podía sugerir o suponer una moneda.
+- La IA implementó correcciones por celda y un selector de moneda para completar los valores vacíos en lote. El selector requiere elegir y confirmar el código. La IA propuso dejar la moneda abierta cuando el archivo no aporta evidencia para inferirla.
+- La IA verificó en Chrome la corrección en lote de moneda y las correcciones de documento y frecuencia con el archivo original de Logística Andina, usando valores de prueba en la sesión. La compilación y las 13 pruebas del motor pasaron.
+
+## Consolidación automática y cierre de la importación
+
+- Delfina pidió unir automáticamente empleados que coinciden en nombre y documento, interpretar «15 días» como quincenal y poder avanzar después de corregir los datos.
+- La IA implementó ambas reglas con código. La consolidación conserva los orígenes y mantiene en revisión las coincidencias con datos en conflicto. También conectó la aprobación parcial y la descarga JSON a la interfaz.
+- La IA verificó en Chrome el flujo con el archivo original de Logística Andina y valores simulados para las correcciones. Comprobó la descarga parcial y la final. La compilación y las 13 pruebas del motor pasaron.
+
+## Formato visible de fechas
+
+- Delfina pidió que las fechas válidas se adapten automáticamente al formato de Kru. La IA corrigió la tabla para mostrar el valor normalizado después de guardar una edición y verificó en Chrome que la tabla y la descarga muestran el mismo valor.
+
+## Pantalla de revisión terminada
+
+- Delfina aprobó mostrar un cierre cuando todos los registros recibidos estén aprobados y no queden problemas de archivo. La IA agregó el total aprobado, la descarga del resultado y la opción de iniciar otra importación.
+- La IA verificó en Chrome el cierre con 14 registros aprobados, la descarga, el checklist con vacaciones faltantes y la confirmación antes de limpiar la sesión para una nueva importación. La compilación y las 13 pruebas del motor pasaron.
+
+## Columnas visibles durante la revisión
+
+- Delfina planteó ocultar las columnas sin errores. La IA dejó visibles por defecto los campos con pendientes y los necesarios para identificar la fila, con una opción para consultar todas las columnas.
+
+## Acceso directo a pendientes
+
+- Delfina señaló que seleccionar los bloques uno por uno dificultaba encontrar los pendientes. La IA agregó accesos por bloque con su conteo y sincronizó el resumen con la tabla. La compilación y las 13 pruebas del motor pasaron.
+
+## Pendientes por archivo y resultado de importación
+
+- Delfina aprobó incluir los aprobados, el checklist y el reporte de pendientes en una sola descarga. También pidió ver los errores en la pantalla principal y propuso una pestaña por archivo para facilitar la selección.
+- La IA agrupó los pendientes por archivo en la vista principal, conectó cada incidencia con la tabla o el ajuste de archivo y agregó un selector visible por archivo. La descarga JSON incluye los tres componentes y mantiene el procesamiento local.
+
+## Filtro de filas
+
+- Delfina pidió mantener todas las columnas visibles y sugirió ocultar las filas que ya estaban bien. La IA dejó la vista de pendientes como predeterminada y agregó la opción «Mostrar todas las filas».
+
+## Vista unificada de pendientes
+
+- Delfina pidió que «Todos los archivos» muestre los errores juntos en el mismo lugar. La IA agregó una tabla editable para los pendientes de todos los CSV y mantuvo las pestañas individuales para consultar las filas con sus columnas.
+
+## Edición del mapeo desde los encabezados
+
+- Delfina sugirió editar el mapeo desde las columnas y señaló que el panel fijo de ajustes era poco intuitivo. La IA agregó un selector de origen a los encabezados y dejó los ajustes de lectura accesibles desde los problemas del archivo.
+
+## Pulido visual de la interfaz
+
+- Delfina propuso consultar la habilidad frontend-design de Anthropic. La IA consultó la guía pública como referencia y ajustó la jerarquía visual, la paleta, los contenedores de carga y revisión, y la distinción entre pestañas activas y acciones.
+
+- Delfina pidió centrar el formulario de carga y darle un diseño más original. La IA centró el formulario, diseñó una zona de carga con una ilustración de CSV y agregó arrastrar y soltar. Verificó el centrado, el ancho móvil y el arrastre en Chrome.
+
+## Selector de archivos y cierre explícito
+
+- Delfina pidió reemplazar las pestañas de cada archivo por un selector junto a «Todos los archivos» y ubicar «Finalizar importación» al pie. La IA implementó ambos cambios y mantuvo la descarga junto al resumen superior.
+
+- Delfina planteó mostrar el checklist primero para dar contexto. La IA lo dejó visible al inicio del resultado, antes de las acciones y la tabla de pendientes.
+
+- Delfina confirmó que la acción principal debía estar al pie y pasar de aprobar registros a finalizar la importación. La IA movió la aprobación al pie y mantuvo la descarga junto al resumen, disponible desde la primera aprobación.
+
+- Delfina pidió que «Todos los archivos» muestre una tabla por CSV, con el nombre del archivo como encabezado. La IA agrupó los pendientes por archivo y conservó la edición en cada tabla.

@@ -4,7 +4,7 @@ import { readCsv } from '../src/csv'
 import { processImport, type ReviewState, type Source } from '../src/engine'
 import { suggestBlock, suggestMapping } from '../src/mapping'
 import { normalizeDate, normalizeDocument, normalizeNumber, normalizePeriod } from '../src/normalize'
-import { approve, approvedData, confirmWarning, correct, fillMissing, resolveCoincidence } from '../src/review'
+import { approve, approvedData, confirmWarning, correct, exportResult, fillMissing, resolveCoincidence } from '../src/review'
 
 function source(name: string, text: string, delimiter?: ',' | ';'): Source {
   const file = readCsv(name, name, text, delimiter)
@@ -99,24 +99,24 @@ describe('mismo motor con muestras sintéticas', () => {
     const result = processImport('Cliente B', clientB())
     expect(result.records).toHaveLength(15)
     expect(result.checklist).toEqual({
-      empleados: 'parcial', bonos: 'parcial', nomina: 'parcial',
-      vacaciones: 'faltante', utilidades: 'parcial',
+      empleados: 'parcial', bonos: 'completo', nomina: 'completo',
+      vacaciones: 'faltante', utilidades: 'completo',
     })
     const bonuses = result.records.filter(record => record.block === 'bonos')
     expect(bonuses.map(record => [record.origins[0].line, record.origins[0].segment, record.data.tipo, record.data.monto, record.data.frecuencia]))
       .toEqual([[2, 1, 'Cal.', 110, 'mensual'], [4, 1, 'Permanencia', 170, 'anual'], [4, 2, 'Movilidad', 35, 'mensual']])
     const employees = result.records.filter(record => record.block === 'empleados')
     expect(employees.map(record => record.data.frecuenciaPago))
-      .toEqual(['quincenal', 'quincenal', 'mensual', 'quincenal', undefined, 'mensual'])
+      .toEqual(['quincenal', 'quincenal', 'mensual', 'quincenal', 'quincenal', 'mensual'])
     expect(employees[1].data.fechaIngreso).toBe('2022-07-04')
     expect(employees.every(record => !record.canApprove)).toBe(true)
     expect(result.issues.filter(issue => issue.field === 'moneda')).toHaveLength(6)
+    expect(result.issues.some(issue => issue.field === 'frecuenciaPago')).toBe(false)
     expect(result.issues).toEqual(expect.arrayContaining([
       expect.objectContaining({ field: 'documento', original: '', origin: expect.objectContaining({ line: 6 }) }),
-      expect.objectContaining({ field: 'frecuenciaPago', original: '15 dias' }),
       expect.objectContaining({ field: 'fechaIngreso', original: '31/02/2021' }),
     ]))
-    expect(result.duplicates).toMatchObject([{ block: 'empleados', identical: true, resolved: false }])
+    expect(result.duplicates).toMatchObject([{ block: 'empleados', identical: true, resolved: true, automatic: true }])
     expect(result.records.filter(record => record.block === 'nomina').map(record => record.data.periodo))
       .toEqual(['2025-09', '2025-10', '2025-09', '2025-10'])
     expect(result.records.filter(record => record.block === 'utilidades').map(record => record.data.monto))
@@ -133,6 +133,15 @@ describe('mismo motor con muestras sintéticas', () => {
     const review = approve(result, {}, [bonus.id, employee.id])
     const approved = processImport('A', sources, review)
     expect(approvedData(approved)).toEqual({ empleados: [employee.valid], bonos: [bonus.valid] })
+    const exported = exportResult(approved, [{ archivo: 'ilegible.csv', motivo: 'No se pudo cargar.' }])
+    expect(exported.checklist.vacaciones).toBe('parcial')
+    expect(exported.datos).toEqual(approvedData(approved))
+    expect(exported.pendientes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ archivo: 'clienteA_historico_vacaciones.csv', fila: 4, campo: 'diasTomados' }),
+      expect.objectContaining({ archivo: 'ilegible.csv', fila: null }),
+      expect.objectContaining({ motivo: 'Pendiente de aprobación.' }),
+    ]))
+
     const corrected = correct(approved, review, [{ recordId: employee.id, field: 'documento', value: 'V-00000123' }])
     const after = processImport('A', sources, corrected)
     expect(after.records.find(record => record.id === employee.id)?.original.documento).toBe(employee.data.documento)
@@ -145,24 +154,20 @@ describe('mismo motor con muestras sintéticas', () => {
     let review: ReviewState = {}
     let result = processImport('B', sources, review)
     const group = result.duplicates[0]
-    review = resolveCoincidence(result, review, group.fingerprint, group.recordIds[1])
-    result = processImport('B', sources, review)
-    const selected = result.records.find(record => record.id === group.recordIds[1])!
+    const selected = result.records.find(record => record.id === group.recordIds[0])!
+    expect(result.issues.some(issue => issue.reason.startsWith('Posible duplicado'))).toBe(false)
     const bonus = result.records.find(record => record.block === 'bonos' && record.employeeId === selected.id)!
-    expect(selected.origins.map(origin => origin.line)).toEqual([5, 2])
+    expect(selected.origins.map(origin => origin.line)).toEqual([2, 5])
     expect(bonus.canApprove).toBe(true)
     expect(() => approve(result, review, [bonus.id])).toThrow()
     const employeeIds = result.records.filter(record => record.block === 'empleados' && !record.consolidatedInto)
       .map(record => record.id)
     review = fillMissing(result, review, employeeIds, 'moneda', 'USD')
     result = processImport('B', sources, review)
-    expect(result.corrections).toHaveLength(5)
-    expect(result.issues.filter(issue => issue.field === 'moneda' && issue.status === 'resuelto')).toHaveLength(5)
+    expect(result.corrections).toHaveLength(6)
+    expect(result.issues.filter(issue => issue.field === 'moneda' && issue.status === 'resuelto')).toHaveLength(6)
     expect(result.records.find(record => record.id === selected.id)?.original.moneda).toBeUndefined()
-    const revalidatedGroup = result.duplicates[0]
-    expect(revalidatedGroup.resolved).toBe(false)
-    review = resolveCoincidence(result, review, revalidatedGroup.fingerprint, selected.id)
-    result = processImport('B', sources, review)
+    expect(result.duplicates[0]).toMatchObject({ resolved: true, automatic: true })
     review = approve(result, review, [selected.id, bonus.id])
     expect(approvedData(processImport('B', sources, review)).bonos).toEqual([bonus.valid])
   })
@@ -175,6 +180,11 @@ describe('reglas de revisión', () => {
     const second = source('nuevo.csv', `${first.file.headers.join(',')}\n${document},Nombre,Apellido,,Soporte,,2021-03-15,900,USD,quincenal`)
     const result = processImport('A', [first, second])
     expect(result.duplicates).toMatchObject([{ block: 'empleados', identical: false, resolved: false }])
+    const samePerson = [...first.file.rows[0].cells]
+    samePerson[7] = '999.00'
+    const differentSalary = source('sueldo.csv', `${first.file.headers.join(',')}\n${samePerson.join(',')}`)
+    expect(processImport('A', [first, differentSalary]).duplicates)
+      .toMatchObject([{ block: 'empleados', automatic: false, resolved: false }])
 
     const file = source('ambiguo.csv', 'Documento,Nombre completo,Puesto,Fecha ingreso,Sueldo,Moneda,Pago\n0001,Nombre Apellido,Soporte,2021-03-15,900,USD,quincenal')
     const initial = processImport('X', [file])

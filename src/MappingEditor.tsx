@@ -9,16 +9,17 @@ type Props = {
   onDelimiter: (delimiter: ',' | ';') => void
 }
 
-function ColumnSelect({ headers, value, label, onChange }: {
+export function ColumnSelect({ headers, value, label, onChange, autoFocus }: {
   headers: readonly string[]
   value?: number
   label: string
   onChange: (column?: number) => void
+  autoFocus?: boolean
 }) {
   return (
     <label className="field">
       <span>{label}</span>
-      <select aria-label={label} value={value ?? ''} onChange={event => {
+      <select autoFocus={autoFocus} aria-label={label} value={value ?? ''} onChange={event => {
         const selected = event.currentTarget.value
         onChange(selected === '' ? undefined : Number(selected))
       }}>

@@ -1,15 +1,12 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { readCsv } from './csv'
-import { processImport, type Result, type Source } from './engine'
-import { blockLabels, fieldLabels } from './labels'
+import { processImport, type Result, type ReviewState, type Source } from './engine'
 import { MappingEditor } from './MappingEditor'
 import { suggestBlock, suggestMapping } from './mapping'
-import { blocks, type Block } from './model'
+import { ImportResults } from './ImportResults'
+import { approve, confirmWarning, correct, exportResult, fillMissing, resolveCoincidence } from './review'
 import './styles.css'
-
-const steps = ['Cargar archivos', 'Confirmar mapeo', 'Ver resultados'] as const
-const statusLabels = { completo: 'Completo', parcial: 'Parcial', faltante: 'Faltante' }
 
 function parseSource(id: string, name: string, text: string, delimiter?: ',' | ';'): Source {
   const file = readCsv(id, name, text, delimiter)
@@ -17,75 +14,36 @@ function parseSource(id: string, name: string, text: string, delimiter?: ',' | '
   return { file, mapping: block ? suggestMapping(file, block) : undefined }
 }
 
-function ImportResults({ result }: { result: Result }) {
-  const [filter, setFilter] = useState<Block | ''>('')
-  const issues = filter ? result.issues.filter(issue => issue.block === filter) : result.issues
-  return (
-    <>
-      <section aria-labelledby="checklist-title">
-        <h3 id="checklist-title">Checklist de información</h3>
-        <ul className="checklist">
-          {blocks.map(block => (
-            <li key={block}>
-              <span>{blockLabels[block]}</span>
-              <span className={`status ${result.checklist[block]}`}>{statusLabels[result.checklist[block]]}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section aria-labelledby="issues-title">
-        <div className="section-heading">
-          <h3 id="issues-title">Incidencias ({issues.length})</h3>
-          <label className="field">
-            <span>Bloque de información</span>
-            <select value={filter} onChange={event => setFilter(event.currentTarget.value as Block | '')}>
-              <option value="">Todos los bloques</option>
-              {blocks.map(block => <option key={block} value={block}>{blockLabels[block]}</option>)}
-            </select>
-          </label>
-        </div>
-        {issues.length ? (
-          <div className="table-border table-scroll" tabIndex={0} role="region" aria-labelledby="issues-title">
-            <table>
-              <thead><tr>{['Archivo', 'Fila', 'Campo', 'Valor original', 'Motivo', 'Estado'].map(label =>
-                <th key={label} scope="col">{label}</th>,
-              )}</tr></thead>
-              <tbody>{issues.map((issue, index) => (
-                <tr key={`${issue.id}-${index}`}>
-                  <td>{issue.origin.file}</td>
-                  <td>{issue.origin.line}{issue.origin.segment ? ` · Bono ${issue.origin.segment}` : ''}</td>
-                  <td>{fieldLabels[issue.field] ?? issue.field}</td>
-                  <td>{issue.original?.trim() ? issue.original : '—'}</td>
-                  <td>{issue.reason}</td>
-                  <td><span className={`status ${issue.severity}`}>{issue.status === 'resuelto' ? 'Resuelto' : issue.severity === 'error' ? 'Error pendiente' : 'Advertencia pendiente'}</span></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-        ) : <p className="empty">Sin incidencias en esta vista.</p>}
-      </section>
-    </>
-  )
+function downloadApproved(result: Result, uploadErrors: Parameters<typeof exportResult>[1]) {
+  const body = JSON.stringify(exportResult(result, uploadErrors), null, 2)
+  const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${result.client.replace(/[^\p{L}\p{N}-]+/gu, '-')}-resultado.json`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function App() {
-  const [step, setStep] = useState(0)
+  const [review, setReview] = useState<ReviewState>({})
+  const [reviewError, setReviewError] = useState('')
+  const [showResults, setShowResults] = useState(false)
   const [client, setClient] = useState('')
   const [sources, setSources] = useState<Source[]>([])
-  const [activeFile, setActiveFile] = useState('')
+  const [activeFile, setActiveFile] = useState<string>()
   const [loading, setLoading] = useState(false)
-  const [uploadErrors, setUploadErrors] = useState<string[]>([])
-  const [result, setResult] = useState<Result>()
+  const [dragging, setDragging] = useState(false)
+  const [uploadErrors, setUploadErrors] = useState<{ archivo: string; motivo: string }[]>([])
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const settingsHeading = useRef<HTMLHeadingElement>(null)
   const fileNumber = useRef(0)
-  const selected = sources.find(source => source.file.id === activeFile) ?? sources[0]
+  const selected = sources.find(source => source.file.id === activeFile)
 
-  useEffect(() => { titleRef.current?.focus() }, [step])
+  useEffect(() => { titleRef.current?.focus() }, [showResults])
+  useEffect(() => { settingsHeading.current?.focus() }, [activeFile])
 
-  async function addFiles(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.currentTarget.files ?? [])
-    event.currentTarget.value = ''
-    if (!files.length) return
+  async function addFiles(files: File[]) {
+    if (!files.length || loading) return
     setLoading(true)
     setUploadErrors([])
     try {
@@ -97,7 +55,7 @@ function App() {
       const loaded = reads.flatMap(read => read.status === 'fulfilled' ? [read.value] : [])
       setSources(current => [...current, ...loaded])
       setUploadErrors(reads.flatMap((read, index) =>
-        read.status === 'rejected' ? [`No se pudo cargar ${files[index].name}. Elegí un CSV legible.`] : [],
+        read.status === 'rejected' ? [{ archivo: files[index].name, motivo: 'No se pudo cargar. Elegí un CSV legible.' }] : [],
       ))
     } finally {
       setLoading(false)
@@ -106,56 +64,110 @@ function App() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (step === 0 && client.trim() && sources.length && !loading) {
-      setStep(1)
-    } else if (step === 1 && sources.every(source => source.mapping)) {
-      setResult(processImport(client.trim(), sources))
-      setStep(2)
-    }
+    if (client.trim() && sources.length && !loading) setShowResults(true)
   }
 
   function updateSource(updated: Source) {
-    setSources(current => current.map(source => source.file.id === updated.file.id ? updated : source))
+    setSources(current => current.map(source => source.file.id === activeFile ? updated : source))
+    setActiveFile(updated.file.id)
   }
 
-  const pendingMappings = sources.filter(source => !source.mapping).length
+  const result = showResults ? processImport(client.trim(), sources, review) : undefined
+  function applyReview(action: () => ReviewState) {
+    try {
+      setReview(action())
+      setReviewError('')
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : 'No se pudo guardar la corrección.')
+    }
+  }
+
+  function startNewImport() {
+    if (!window.confirm('¿Iniciar otra importación? Esta revisión se borrará de la sesión.')) return
+    setReview({})
+    setReviewError('')
+    setSources([])
+    setClient('')
+    setActiveFile(undefined)
+    setUploadErrors([])
+    setShowResults(false)
+  }
   return (
     <>
       <header className="app-header"><div className="shell topbar">
         <span className="brand">Kru</span>
         <span>Importación de clientes</span>
       </div></header>
-      <main className="shell">
-        <h1>Importar datos</h1>
-        <nav aria-label="Progreso de importación">
-          <ol className="steps">
-            {steps.map((label, index) => (
-              <li key={label} aria-current={step === index ? 'step' : undefined} className={step >= index ? 'reached' : ''}>
-                <span className="step-number">{index + 1}</span><span>{label}</span>
-              </li>
-            ))}
-          </ol>
-        </nav>
-        <form onSubmit={submit}>
-          <div className="page-heading">
-            <h2 ref={titleRef} tabIndex={-1}>{steps[step]}</h2>
-            {step > 0 && <span className="client-name">{client.trim()}</span>}
+      <main className={result ? 'shell' : 'shell upload-page'}>
+        <h1 ref={titleRef} tabIndex={-1}>{result ? client.trim() : 'Importar datos'}</h1>
+        {result ? (
+          <div className="results">
+            {uploadErrors.length > 0 && <ul role="alert" className="notice">{uploadErrors.map((error, index) => <li key={index}>{error.archivo} · {error.motivo}</li>)}</ul>}
+            {reviewError && <p className="notice" role="alert">{reviewError}</p>}
+            <ImportResults result={result} hasUploadErrors={uploadErrors.length > 0}
+              onCorrect={change => applyReview(() => correct(result, review, [change]))}
+              onCurrency={(ids, value) => applyReview(() => fillMissing(result, review, ids, 'moneda', value))}
+              onApprove={ids => applyReview(() => approve(result, review, ids))}
+              onDownload={() => downloadApproved(result, uploadErrors)}
+              onConfirm={id => applyReview(() => confirmWarning(result, review, id))}
+              onResolve={(fingerprint, keep) => applyReview(() => resolveCoincidence(result, review, fingerprint, keep))}
+              onNewImport={startNewImport}
+              onChangeFiles={() => {
+                setActiveFile(undefined)
+                setShowResults(false)
+              }}
+              onAdjust={setActiveFile}
+              onMapColumn={(source, field, column) => {
+                if (!source.mapping) return
+                const mapping = { ...source.mapping, columns: { ...source.mapping.columns, [field]: column } }
+                setSources(current => current.map(item => item.file.id === source.file.id ? { ...item, mapping } : item))
+              }} />
+            {selected && <section className="file-settings" aria-labelledby="file-repair-title">
+              <div className="grid-heading">
+                <h2 id="file-repair-title" tabIndex={-1} ref={settingsHeading}>Revisar lectura del archivo</h2>
+                <button type="button" className="secondary" onClick={() => setActiveFile(undefined)}>Cerrar</button>
+              </div>
+              <MappingEditor key={selected.file.id} source={selected}
+                onMapping={mapping => updateSource({ ...selected, mapping })}
+                onDelimiter={delimiter => updateSource(parseSource(String(++fileNumber.current), selected.file.name, selected.file.text, delimiter))}
+              />
+            </section>}
           </div>
-          {step === 0 && (
-            <>
+        ) : (
+          <form onSubmit={submit}>
               <label className="field client-field">
                 <span>Nombre del cliente</span>
-                <input required value={client} onChange={event => setClient(event.currentTarget.value)} placeholder="Ej. Panadería La Espiga" />
+                <input required value={client} onChange={event => { setClient(event.currentTarget.value); setReview({}); setReviewError('') }} placeholder="Ej. Panadería La Espiga" />
               </label>
-              <div className="upload">
-                <label className="field">
-                  <span>Archivos CSV</span>
-                  <input type="file" accept=".csv,text/csv" multiple disabled={loading} onChange={addFiles} />
+              <div className={dragging ? 'upload is-dragging' : 'upload'}
+                onDragOver={event => {
+                  if (!event.dataTransfer.types.includes('Files')) return
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = loading ? 'none' : 'copy'
+                  setDragging(!loading)
+                }}
+                onDragLeave={event => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
+                }}
+                onDrop={event => {
+                  event.preventDefault()
+                  setDragging(false)
+                  void addFiles(Array.from(event.dataTransfer.files))
+                }}>
+                <label className="file-picker">
+                  <span className="file-mark" aria-hidden="true"><span>CSV</span></span>
+                  <strong>Arrastrá tus CSV acá</strong>
+                  <span className="file-picker-action">{loading ? 'Leyendo archivos…' : 'Elegir archivos'}</span>
+                  <input className="visually-hidden" aria-label="Archivos CSV" type="file" accept=".csv,text/csv"
+                    multiple disabled={loading} onChange={event => {
+                      const files = Array.from(event.currentTarget.files ?? [])
+                      event.currentTarget.value = ''
+                      void addFiles(files)
+                    }} />
                 </label>
-                <p>Podés agregar varios archivos. Los datos se procesan en este navegador.</p>
               </div>
               {loading && <p role="status">Leyendo archivos…</p>}
-              {uploadErrors.length > 0 && <ul role="alert" className="notice">{uploadErrors.map((error, index) => <li key={index}>{error}</li>)}</ul>}
+              {uploadErrors.length > 0 && <ul role="alert" className="notice">{uploadErrors.map((error, index) => <li key={index}>{error.archivo} · {error.motivo}</li>)}</ul>}
               {sources.length > 0 && <ul className="file-list">{sources.map(({ file }) => (
                 <li key={file.id}>
                   <span>{file.name} <small>{file.rows.length} filas</small></span>
@@ -163,31 +175,12 @@ function App() {
                     onClick={() => setSources(current => current.filter(source => source.file.id !== file.id))}>Quitar</button>
                 </li>
               ))}</ul>}
-            </>
-          )}
-          {step === 1 && selected && (
-            <>
-              <p className="muted">Revisá el tipo y las columnas de cada archivo. Los campos requeridos sin asignar aparecerán como incidencias.</p>
-              <label className="field file-select">
-                <span>Archivo a revisar</span>
-                <select value={selected.file.id} onChange={event => setActiveFile(event.currentTarget.value)}>
-                  {sources.map(({ file }) => <option key={file.id} value={file.id}>{file.name}</option>)}
-                </select>
-              </label>
-              <MappingEditor source={selected}
-                onMapping={mapping => updateSource({ ...selected, mapping })}
-                onDelimiter={delimiter => updateSource(parseSource(selected.file.id, selected.file.name, selected.file.text, delimiter))}
-              />
-              {pendingMappings > 0 && <p className="notice" role="status">Elegí el tipo de información para los archivos pendientes ({pendingMappings}).</p>}
-            </>
-          )}
-          {step === 2 && result && <ImportResults result={result} />}
-          <div className="actions">
-            {step > 0 && <button type="button" className="secondary" onClick={() => setStep(step - 1)}>Volver</button>}
-            {step === 0 && <button type="submit" disabled={!client.trim() || !sources.length || loading}>Revisar mapeo</button>}
-            {step === 1 && <button type="submit" disabled={pendingMappings > 0}>Confirmar mapeo y procesar</button>}
-          </div>
-        </form>
+            <div className="actions upload-actions">
+              <p>Los datos se procesan en este navegador.</p>
+              <button type="submit" disabled={!client.trim() || !sources.length || loading}>Importar archivos</button>
+            </div>
+          </form>
+        )}
       </main>
     </>
   )
