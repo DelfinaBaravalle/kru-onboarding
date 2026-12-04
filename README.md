@@ -15,7 +15,7 @@ Abrí la dirección local que muestra Vite. Ingresá el nombre del cliente, eleg
 
 Completá los valores faltantes en la tabla. Si todas las filas sin moneda usan la misma, elegila y pulsá **Confirmar y completar**. La aplicación revalida el resultado con cada corrección. Los cambios viven en la sesión del navegador y los CSV originales no se editan.
 
-Usá **Aprobar los listos** y **Descargar aprobados (JSON)**. Podés descargar ese subconjunto mientras corregís el resto. Para incluir un bono o histórico, su empleado debe estar aprobado.
+Usá **Aprobar registros** al pie de la revisión y **Descargar aprobados (JSON)** junto al resumen. Podés descargar ese subconjunto mientras corregís el resto. Para incluir un bono o histórico, su empleado debe estar aprobado.
 
 El resultado incluye los datos aprobados, el checklist y el reporte de pendientes de ese cliente. En **Todos los archivos**, los pendientes aparecen en tablas editables, una por archivo. Usá **Seleccionar archivo** para consultar todas las columnas de sus registros. Cuando todo esté aprobado, el botón **Finalizar importación** cierra la revisión y conserva el resultado disponible para descargar.
 
@@ -27,7 +27,7 @@ npm test
 npm run build
 ```
 
-La instalación descarga las dependencias. El motor no realiza solicitudes de red. Las pruebas de integración usan los seis CSV sintéticos de `test/fixtures/`, que también podés cargar en la aplicación. Los CSV originales de clientes se mantienen fuera de Git.
+La instalación descarga las dependencias. El motor no realiza solicitudes de red. Las pruebas de integración usan los seis CSV sintéticos de `test/fixtures/`, que también podés cargar en la aplicación. Si tenés los archivos originales de Kru, podés guardarlos en `csv-originales/` y seleccionarlos en la app. Esa carpeta y `resultados-locales/` quedan fuera de Git.
 
 ## Cómo se usa el motor
 

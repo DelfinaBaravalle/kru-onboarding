@@ -95,7 +95,7 @@ function App() {
   return (
     <>
       <header className="app-header"><div className="shell topbar">
-        <span className="brand">Kru</span>
+        <span className="brand"><img src={new URL('./assets/kru-logo.png', import.meta.url).href} alt="Kru" width="957" height="256" /></span>
         <span>Importación de clientes</span>
       </div></header>
       <main className={result ? 'shell' : 'shell upload-page'}>

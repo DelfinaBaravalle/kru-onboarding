@@ -1,5 +1,11 @@
 # Registro de uso de IA
 
+## Resumen para la entrega
+
+- **Análisis y arquitectura.** Codex inspeccionó los seis CSV, comparó alternativas y propuso un motor configurable. Delfina aprobó el procesamiento local con reglas de código y dejó para más adelante la evaluación de un asistente opcional de mapeo.
+- **Revisión de la interfaz.** Delfina detectó que la confirmación obligatoria del mapeo y el listado inicial de incidencias agregaban trabajo. Pidió importar directamente, editar los datos en la tabla y ubicar los pendientes por archivo. Codex implementó y verificó los cambios.
+- **Reglas y verificación.** Delfina confirmó que «15 días» equivale a quincenal y que los duplicados equivalentes se pueden consolidar. Codex implementó las reglas, ejecutó 13 pruebas automatizadas y verificó el recorrido en Chrome con los archivos originales. La corrección de moneda se probó con un dato simulado.
+
 ## Análisis inicial y reglas de importación
 
 ### Asistencia recibida
@@ -147,3 +153,15 @@
 - Delfina confirmó que la acción principal debía estar al pie y pasar de aprobar registros a finalizar la importación. La IA movió la aprobación al pie y mantuvo la descarga junto al resumen, disponible desde la primera aprobación.
 
 - Delfina pidió que «Todos los archivos» muestre una tabla por CSV, con el nombre del archivo como encabezado. La IA agrupó los pendientes por archivo y conservó la edición en cada tabla.
+
+## Commit intermedio y validación con los archivos originales
+
+- Delfina pidió guardar un commit intermedio entre la primera versión y la entrega final. La IA creó el commit local `cf115bf`.
+- La IA ejecutó la compilación y las 13 pruebas, y verificó en Chrome la importación, revisión, aprobación parcial, descarga y finalización con los CSV originales de los dos clientes.
+- La IA guardó dos exportaciones parciales en `resultados-locales/`, excluido de Git. Panadería conserva sus dos pendientes originales. En Andina se usó USD únicamente como valor simulado para probar la corrección en lote. El documento y la fecha quedaron pendientes en esa exportación.
+
+## Paleta violeta
+
+- Delfina compartió una referencia visual de Kru y pidió una interfaz violeta. La IA actualizó la paleta de navegación, acciones y carga de archivos, conservando los colores semánticos de los estados.
+
+- Delfina pidió incorporar el logo de Kru. La IA usó el logo publicado en el sitio oficial y lo incorporó como recurso local del encabezado.

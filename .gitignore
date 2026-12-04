@@ -3,5 +3,8 @@ coverage/
 dist/
 
 # Archivos de clientes y descargas locales
+/csv-originales/
 *.csv
 !test/fixtures/*.csv
+
+/resultados-locales/
